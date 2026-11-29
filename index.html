@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escúchame — Plataforma Editorial</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#home" class="brand" data-nav="home">Escúchame</a>
+
+      <div class="search-wrap">
+        <input type="search" id="searchInput" placeholder="Buscar historias o categorías..." aria-label="Buscar historias" />
+      </div>
+
+      <nav class="nav-actions">
+        <button type="button" class="btn-link" data-nav="home">Inicio</button>
+        <button type="button" class="btn-link auth-only hidden" data-nav="admin">Escribir / Panel</button>
+        <button type="button" class="btn-link auth-only hidden" data-nav="settings">Configuración</button>
+        <button type="button" id="btnOpenAuth" class="btn-primary guest-only">Ingresar</button>
+        <button type="button" id="btnLogout" class="btn-outline auth-only hidden">Salir</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VISTA 1: HOME FEED -->
+    <section id="view-home" class="view">
+      <div class="feed-tabs" id="feedTabs" role="tablist" aria-label="Modo de lectura del feed">
+        <button type="button" class="tab-btn active" data-feed-tab="explore" role="tab">Explorar</button>
+        <button type="button" class="tab-btn auth-only hidden" data-feed-tab="following" role="tab">Siguiendo</button>
+        <button type="button" class="tab-btn auth-only hidden" data-feed-tab="saved" role="tab">Guardados</button>
+      </div>
+
+      <div id="categoriesBar" class="categories-bar"></div>
+      <p id="feedStatus" class="muted"></p>
+      <div id="storiesFeed" class="stories-grid"></div>
+    </section>
+
+    <!-- VISTA 2: LECTOR DE HISTORIA -->
+    <section id="view-reader" class="view hidden">
+      <div class="narrow" style="margin:0 auto">
+        <button type="button" class="btn-link" data-nav="home">← Volver al inicio</button>
+        <article id="readerArticle"></article>
+
+        <div class="reader-actions">
+          <button type="button" id="btnLikeStory" class="btn-outline">♡ Me gusta (<span id="likesCount">0</span>)</button>
+          <button type="button" id="btnSaveStory" class="btn-outline auth-only hidden">Guardar historia</button>
+          <span class="muted">Vistas: <strong id="viewsCount">0</strong></span>
+        </div>
+
+        <section class="responses-section">
+          <h3>Respuestas (<span id="responsesCount">0</span>)</h3>
+          <form id="responseForm" class="stack-form auth-only hidden" style="margin-bottom:1.5rem">
+            <div id="replyTargetBanner" class="reply-target-banner hidden">
+              <span class="small">Respondiendo a <strong id="replyTargetAuthor"></strong></span>
+              <button type="button" id="btnCancelReplyTarget" class="btn-link small">Cancelar cita</button>
+            </div>
+            <textarea id="responseInput" rows="3" placeholder="Escribe una respuesta constructiva..." required></textarea>
+            <button type="submit" class="btn-primary" style="align-self:flex-start">Publicar respuesta</button>
+          </form>
+          <div id="responsesList"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- VISTA 3A: PÁGINA DE AUTOR -->
+    <section id="view-author" class="view hidden">
+      <div class="narrow" style="margin:0 auto">
+        <button type="button" class="btn-link" data-nav="home">← Volver</button>
+        <div id="authorHeader" class="hero-box"></div>
+        <h3>Historias publicadas</h3>
+        <div id="authorStoriesList" class="stories-grid"></div>
+      </div>
+    </section>
+
+    <!-- VISTA 3B: PÁGINA DE CATEGORÍA -->
+    <section id="view-category" class="view hidden">
+      <div class="narrow" style="margin:0 auto">
+        <button type="button" class="btn-link" data-nav="home">← Volver</button>
+        <div id="categoryHeader" class="hero-box"></div>
+        <h3>Historias en esta categoría</h3>
+        <div id="categoryStoriesList" class="stories-grid"></div>
+      </div>
+    </section>
+
+    <!-- VISTA 4: PANEL CREADOR Y ADMINISTRACIÓN -->
+    <section id="view-admin" class="view hidden">
+      <p id="adminStatus" class="muted"></p>
+
+      <!-- Métricas del Creador -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span class="muted small">Vistas Totales</span>
+          <div class="metric-value" id="metricTotalViews">0</div>
+        </div>
+        <div class="metric-card">
+          <span class="muted small">Me Gusta Totales</span>
+          <div class="metric-value" id="metricTotalLikes">0</div>
+        </div>
+        <div class="metric-card">
+          <span class="muted small">Promedio por Historia</span>
+          <div class="metric-value" id="metricAvgCreator">0 vis.</div>
+        </div>
+        <div class="metric-card">
+          <span class="muted small">Vs. Otros Escritores</span>
+          <div class="metric-value" id="metricBenchmark">—</div>
+          <span class="muted small" id="metricBenchmarkDetail">Calculando comparativa...</span>
+        </div>
+      </div>
+
+      <!-- Editor de Historias -->
+      <div class="card">
+        <h3 id="editorHeading">Nueva Historia</h3>
+        <form id="storyEditorForm" class="stack-form">
+          <input type="hidden" id="editStoryId" />
+
+          <label>Título
+            <input type="text" id="storyTitle" required placeholder="Un título claro y evocador..." />
+          </label>
+
+          <label>Subtítulo
+            <input type="text" id="storySubtitle" placeholder="Una breve bajada que acompañe la lectura..." />
+          </label>
+
+          <label>Categoría
+            <select id="storyCategory"></select>
+          </label>
+
+          <div class="cover-upload-box">
+            <label>Subir imagen de portada (Storage — máx. 5 MB)
+              <input type="file" id="storyImageFile" accept="image/jpeg,image/png,image/webp,image/gif" />
+            </label>
+            <label style="margin-top:0.65rem">O pega una URL de imagen (<code>imagen_generada</code>)
+              <input type="url" id="storyImage" placeholder="https://..." />
+            </label>
+            <div id="storyImagePreviewWrap" class="cover-preview-wrap hidden">
+              <img id="storyImagePreview" class="cover-preview-img" alt="Vista previa de portada" />
+              <button type="button" class="btn-link" id="btnClearCoverImage">Quitar portada</button>
+            </div>
+          </div>
+
+          <div>
+            <span style="font-size:0.9rem;font-weight:500;display:block;margin-bottom:0.35rem">Contenido</span>
+            <div class="editor-toolbar">
+              <button type="button" data-cmd="bold"><strong>B</strong></button>
+              <button type="button" data-cmd="italic"><em>I</em></button>
+              <button type="button" data-cmd="formatBlock" data-val="H2">H2</button>
+              <button type="button" data-cmd="formatBlock" data-val="BLOCKQUOTE">Cita</button>
+              <button type="button" data-cmd="insertUnorderedList">Lista</button>
+            </div>
+            <div id="storyRichEditor" class="rich-editor" contenteditable="true"></div>
+          </div>
+
+          <label>Nota al pie / Reflexión final (opcional)
+            <textarea id="storyNote" rows="2" placeholder="Nota aclaratoria o dedicatoria..."></textarea>
+          </label>
+
+          <label class="checkbox-inline">
+            <input type="checkbox" id="storyPublicated" />
+            Publicar inmediatamente (si se deja desmarcado se guarda como borrador)
+          </label>
+
+          <div style="display:flex;gap:0.75rem;align-items:center">
+            <button type="submit" class="btn-primary">Guardar historia</button>
+            <button type="button" id="btnResetEditor" class="btn-link">Limpiar editor</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tabla de Historias del Creador -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.75rem">
+          <h3 style="margin:0">Tus Historias y Rendimiento</h3>
+          <button type="button" id="btnExportMetricsCsv" class="btn-outline">Exportar CSV</button>
+        </div>
+        <div class="status-filter-bar" id="creatorStatusFilter" role="group" aria-label="Filtrar historias por estado">
+          <button type="button" class="chip active" data-creator-status="all">Todos</button>
+          <button type="button" class="chip" data-creator-status="publicadas">Publicadas</button>
+          <button type="button" class="chip" data-creator-status="borradores">Borradores</button>
+          <button type="button" class="chip" data-creator-status="ocultas">Ocultas</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Título</th>
+                <th>Estado</th>
+                <th>Vistas</th>
+                <th>Me gusta</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="creatorStoriesTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sección Exclusiva Admin: Moderación de Reportaje -->
+      <div class="card admin-only hidden" id="moderationCard">
+        <h3>Moderación de Historias (<code>reportaje</code>)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Historia</th>
+                <th>Motivo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="reportsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sección Exclusiva Admin: Moderación de Informar al Usuario -->
+      <div class="card admin-only hidden" id="userModerationCard">
+        <h3>Moderación de Reportes de Usuarios (<code>informar_al_usuario</code>)</h3>
+        <p class="muted small">Revisa los informes enviados sobre perfiles y márcalos como revisados.</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Usuario Reportado</th>
+                <th>Motivo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="userReportsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sección Exclusiva Admin: Gestión de Categorías -->
+      <div class="card admin-only hidden" id="categoriesAdminCard">
+        <h3 id="categoryFormHeading">Nueva Categoría</h3>
+        <form id="categoryAdminForm" class="stack-form">
+          <input type="hidden" id="editCategoryId" />
+          <label>Nombre de la categoría
+            <input type="text" id="catNombre" required maxlength="80" placeholder="Ej. Filosofía Contemporánea" />
+          </label>
+          <label>Biografía / Descripción
+            <textarea id="catBiografia" rows="2" placeholder="Breve descripción temática de la categoría..."></textarea>
+          </label>
+          <div class="grid-2">
+            <label>URL de Imagen / Ícono (<code>imagen</code>)
+              <input type="url" id="catImagen" placeholder="https://..." />
+            </label>
+            <label>URL de Imagen de Fondo (<code>imagen_fondo</code>)
+              <input type="url" id="catImagenFondo" placeholder="https://..." />
+            </label>
+          </div>
+          <div style="display:flex;gap:0.75rem;align-items:center">
+            <button type="submit" class="btn-primary">Guardar categoría</button>
+            <button type="button" id="btnResetCategoryForm" class="btn-link">Limpiar</button>
+          </div>
+        </form>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:1.5rem 0" />
+
+        <h4>Categorías Activas</h4>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Biografía</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="adminCategoriesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 5: CONFIGURACIÓN DE USUARIO -->
+    <section id="view-settings" class="view hidden">
+      <div class="narrow" style="margin:0 auto">
+        <div class="card">
+          <h3>Tu Perfil Editorial</h3>
+          <form id="profileForm" class="stack-form">
+            <label>Nombre público
+              <input type="text" id="setNombre" required />
+            </label>
+            <label>Biografía
+              <textarea id="setBiografia" rows="3"></textarea>
+            </label>
+            <label>URL Foto de Perfil
+              <input type="url" id="setFoto" placeholder="https://..." />
+            </label>
+            <div class="grid-2">
+              <label>Facebook
+                <input type="url" id="setFacebook" placeholder="https://facebook.com/..." />
+              </label>
+              <label>X / Twitter (<code>gorjeo</code>)
+                <input type="url" id="setGorjeo" placeholder="https://x.com/..." />
+              </label>
+              <label>LinkedIn
+                <input type="url" id="setLinkedin" placeholder="https://linkedin.com/in/..." />
+              </label>
+              <label>Instagram
+                <input type="url" id="setInstagram" placeholder="https://instagram.com/..." />
+              </label>
+            </div>
+            <button type="submit" class="btn-primary" style="align-self:flex-start">Guardar perfil</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Autores que sigues</h3>
+          <ul id="followingList" class="clean-list"></ul>
+        </div>
+
+        <div class="card">
+          <h3>Autores silenciados</h3>
+          <p class="muted small">Las historias de estos autores no aparecen en tu feed.</p>
+          <ul id="mutedAuthorsList" class="clean-list"></ul>
+        </div>
+
+        <div class="card">
+          <h3>Publicaciones silenciadas</h3>
+          <p class="muted small">Historias ocultadas de tu feed de forma individual.</p>
+          <ul id="mutedStoriesList" class="clean-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Autenticación -->
+  <dialog id="authModal" class="modal">
+    <form id="authForm" method="dialog" class="modal-box">
+      <h3 id="authTitle">Iniciar sesión en Escúchame</h3>
+      <label id="authNameWrap" class="hidden">Nombre público
+        <input type="text" id="authName" placeholder="Tu nombre de autor" />
+      </label>
+      <label>Correo electrónico
+        <input type="email" id="authEmail" required placeholder="tu@correo.com" />
+      </label>
+      <label>Contraseña
+        <input type="password" id="authPassword" required minlength="6" placeholder="Mínimo 6 caracteres" />
+      </label>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <button type="button" id="btnToggleAuthMode" class="btn-link small">¿No tienes cuenta? Regístrate</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btnCloseAuth" class="btn-link">Cancelar</button>
+        <button type="submit" class="btn-primary">Continuar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal Reportar Usuario (informar_al_usuario) -->
+  <dialog id="reportUserModal" class="modal">
+    <form id="reportUserForm" method="dialog" class="modal-box">
+      <h3>Reportar usuario</h3>
+      <p class="muted small">
+        Envía un informe al equipo de moderación si este perfil incumple las normas de convivencia.
+      </p>
+      <input type="hidden" id="reportTargetUserId" />
+
+      <label>Motivo del reporte
+        <select id="reportUserPreset">
+          <option value="Suplantación de identidad">Suplantación de identidad</option>
+          <option value="Spam o autopromoción abusiva">Spam o autopromoción abusiva</option>
+          <option value="Acoso o lenguaje ofensivo">Acoso o lenguaje ofensivo</option>
+          <option value="Otro motivo">Otro motivo</option>
+        </select>
+      </label>
+
+      <label>Detalle adicional
+        <textarea id="reportUserMotivo" rows="3" placeholder="Describe brevemente el motivo del reporte..." required></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" id="btnCloseReportUser" class="btn-link">Cancelar</button>
+        <button type="submit" class="btn-danger">Enviar reporte</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
